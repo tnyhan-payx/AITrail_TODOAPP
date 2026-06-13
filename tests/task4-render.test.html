@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task 4 — Filter, Sort &amp; Render Tests</title>
+  <style>
+    body { font-family: monospace; padding: 20px; background: #f8f9fa; }
+    h1 { margin-bottom: 16px; font-size: 18px; }
+    p { margin: 4px 0; }
+    .pass { color: #38a169; }
+    .fail { color: #e53e3e; font-weight: bold; }
+    #summary { margin-top: 20px; font-size: 1.1em; font-weight: bold; border-top: 1px solid #ccc; padding-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Task 4: Filter, Sort &amp; Render Logic</h1>
+  <div id="results"></div>
+  <div id="summary">Loading...</div>
+
+  <script>
+    const results = document.getElementById('results');
+    let passed = 0, failed = 0;
+
+    function assert(name, condition) {
+      const el = document.createElement('p');
+      el.className = condition ? 'pass' : 'fail';
+      el.textContent = (condition ? '\u2713 PASS' : '\u2717 FAIL') + ': ' + name;
+      results.appendChild(el);
+      if (condition) passed++; else failed++;
+    }
+
+    function setRadio(doc, name, value) {
+      const radio = doc.querySelector('input[name="' + name + '"][value="' + value + '"]');
+      if (radio) {
+        radio.checked = true;
+        radio.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
+
+    function getCardPriorities(doc) {
+      return Array.from(doc.querySelectorAll('.task-card')).map(function(c) { return c.dataset.priority; });
+    }
+
+    function getCardTitles(doc) {
+      return Array.from(doc.querySelectorAll('.task-title')).map(function(s) { return s.textContent.trim(); });
+    }
+
+    function getCardDoneStates(doc) {
+      return Array.from(doc.querySelectorAll('.task-card')).map(function(c) { return c.dataset.done; });
+    }
+
+    // Clear storage BEFORE creating iframe
+    localStorage.removeItem('todo-app-tasks');
+
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:absolute;left:-9999px;width:1024px;height:768px;border:0';
+    iframe.src = '../index.html';
+    document.body.appendChild(iframe);
+
+    iframe.addEventListener('load', function () {
+      const iWin = this.contentWindow;
+      const doc = this.contentDocument;
+
+      // ---- Empty state ----
+      assert('renderList: "No tasks yet" shown when tasks is empty',
+        doc.querySelector('#task-list .empty-state') !== null &&
+        doc.querySelector('#task-list .empty-state').textContent.includes('No tasks yet'));
+
+      // ---- Populate tasks for subsequent tests ----
+      // today for comparison
+      const today = new Date().toISOString().split('T')[0];
+      const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+      const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+
+      // Add tasks: high-todo (no due date), medium-todo (tomorrow), low-done, high-todo (nextWeek)
+      const tHighNoDue  = iWin.addTask('High no due', null, 'high');
+      const tMedTomorro = iWin.addTask('Medium tomorrow', tomorrow, 'medium');
+      const tLowDone    = iWin.addTask('Low done', null, 'low');
+      const tHighNext   = iWin.addTask('High next week', nextWeek, 'high');
+      // Mark tLowDone as done
+      iWin.toggleComplete(tLowDone.id);
+      iWin.renderList();
+      iWin.renderSummary();
+
+      // ---- renderTask: task cards rendered ----
+      const cards = doc.querySelectorAll('.task-card');
+      assert('renderList: task cards are rendered (4 tasks)', cards.length === 4);
+
+      // ---- status filter: Active ----
+      setRadio(doc, 'status-filter', 'todo');
+      assert('Status filter "Active": only todo tasks shown (3)',
+        doc.querySelectorAll('.task-card').length === 3);
+      assert('Status filter "Active": done task is hidden',
+        !getCardTitles(doc).includes('Low done'));
+
+      // ---- status filter: Done ----
+      setRadio(doc, 'status-filter', 'done');
+      assert('Status filter "Done": only done tasks shown (1)',
+        doc.querySelectorAll('.task-card').length === 1);
+      assert('Status filter "Done": done task is visible',
+        getCardTitles(doc).includes('Low done'));
+
+      // ---- Reset status filter to All ----
+      setRadio(doc, 'status-filter', 'all');
+
+      // ---- priority filter: High ----
+      setRadio(doc, 'priority-filter', 'high');
+      assert('Priority filter "High": only high tasks shown (2)',
+        doc.querySelectorAll('.task-card').length === 2);
+
+      // ---- priority filter: Low ----
+      setRadio(doc, 'priority-filter', 'low');
+      assert('Priority filter "Low": only low task shown (1)',
+        doc.querySelectorAll('.task-card').length === 1);
+
+      // ---- AND logic: Active + High ----
+      setRadio(doc, 'status-filter', 'todo');
+      setRadio(doc, 'priority-filter', 'high');
+      assert('AND filter (Active + High): 2 tasks match',
+        doc.querySelectorAll('.task-card').length === 2);
+
+      // ---- AND logic: Done + High → 0 results ----
+      setRadio(doc, 'status-filter', 'done');
+      setRadio(doc, 'priority-filter', 'high');
+      const noMatchEl = doc.querySelector('#task-list .empty-state');
+      assert('AND filter (Done + High): shows "no tasks match" empty state',
+        noMatchEl !== null && noMatchEl.textContent.includes('No tasks match'));
+
+      // ---- Reset all filters ----
+      setRadio(doc, 'status-filter', 'all');
+      setRadio(doc, 'priority-filter', 'all');
+
+      // ---- Due date sort (default): soonest first, nulls last, completed last ----
+      // Active tasks with dates: tMedTomorro (tomorrow), tHighNext (nextWeek)
+      // Active tasks without dates: tHighNoDue (null)
+      // Done tasks: tLowDone
+      const dueDateBtn = doc.querySelector('.sort-btn[data-sort="dueDate"]');
+      dueDateBtn.click();
+      const dueDateOrder = getCardTitles(doc);
+      assert('Due date sort: task with earliest due date is first',
+        dueDateOrder.indexOf('Medium tomorrow') < dueDateOrder.indexOf('High next week'));
+      assert('Due date sort: no-due-date active task comes after dated active tasks',
+        dueDateOrder.indexOf('High no due') > dueDateOrder.indexOf('High next week'));
+      assert('Due date sort: completed task is last',
+        dueDateOrder[dueDateOrder.length - 1] === 'Low done');
+
+      // ---- Priority sort: high→medium→low, completed last ----
+      const prioritySortBtn = doc.querySelector('.sort-btn[data-sort="priority"]');
+      prioritySortBtn.click();
+      const priorityOrder = getCardPriorities(doc);
+      const doneStates = getCardDoneStates(doc);
+      // Find index of first done card
+      const firstDoneIdx = doneStates.indexOf('true');
+      // All cards before firstDoneIdx should be 'todo'
+      const activePriorities = priorityOrder.slice(0, firstDoneIdx === -1 ? priorityOrder.length : firstDoneIdx);
+      const highIdx = activePriorities.indexOf('high');
+      const medIdx = activePriorities.indexOf('medium');
+      const lowIdx = activePriorities.indexOf('low');
+      assert('Priority sort: high appears before medium in active tasks',
+        highIdx !== -1 && medIdx !== -1 && highIdx < medIdx);
+      assert('Priority sort: medium appears before low in active tasks',
+        medIdx !== -1 && (lowIdx === -1 || medIdx < lowIdx));
+      assert('Priority sort: completed task (done=true) is last card',
+        firstDoneIdx === priorityOrder.length - 1);
+
+      // ---- renderSummary ----
+      const summaryEl = doc.getElementById('summary');
+      assert('renderSummary shows total count', summaryEl && summaryEl.textContent.includes('4'));
+      assert('renderSummary shows done count', summaryEl && summaryEl.textContent.includes('1'));
+
+      // ---- renderTask: done card has data-done="true" ----
+      setRadio(doc, 'status-filter', 'done');
+      const doneCard = doc.querySelector('.task-card[data-done="true"]');
+      assert('renderTask: done task card has data-done="true"', !!doneCard);
+
+      // ---- renderTask: done title has .done class (strikethrough) ----
+      const doneTitle = doneCard && doneCard.querySelector('.task-title.done');
+      assert('renderTask: done title has class "done" (strikethrough)', !!doneTitle);
+
+      // ---- renderTask: priority badge exists ----
+      setRadio(doc, 'status-filter', 'all');
+      const badge = doc.querySelector('.task-priority-badge');
+      assert('renderTask: priority badge rendered', !!badge);
+
+      // ---- renderTask: delete button exists ----
+      const delBtn = doc.querySelector('.btn-delete');
+      assert('renderTask: delete button rendered', !!delBtn);
+
+      // ---- renderTask: overdue active task has .overdue class on due date ----
+      // Add a task with a past due date
+      const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      const tOverdue = iWin.addTask('Overdue task', yesterday, 'medium');
+      iWin.renderList();
+      setRadio(doc, 'status-filter', 'todo');
+      const overdueDueSpan = doc.querySelector('.task-due.overdue');
+      assert('renderTask: overdue active task due date has class "overdue"', !!overdueDueSpan);
+
+      // ---- renderTask: completed overdue task has NO .overdue on due date ----
+      iWin.toggleComplete(tOverdue.id);
+      iWin.renderList();
+      setRadio(doc, 'status-filter', 'done');
+      const completedOverdue = doc.querySelector('.task-due.overdue');
+      assert('renderTask: completed overdue task does NOT get overdue styling', !completedOverdue);
+
+      document.getElementById('summary').textContent =
+        'Results: ' + passed + ' / ' + (passed + failed) + ' passed' +
+        (failed > 0 ? ' \u2014 ' + failed + ' FAILED' : ' \u2014 ALL PASS');
+    });
+  </script>
+</body>
+</html>

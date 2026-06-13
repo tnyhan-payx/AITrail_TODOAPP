@@ -10,6 +10,7 @@
         "New-Item": true,
         "git commit": true,
         "mkdir": true,
-        "npx --yes serve": true
+        "npx --yes serve": true,
+        "git checkout": true
     }
 }

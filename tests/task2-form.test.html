@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task 2 — Form &amp; Component Tests</title>
+  <style>
+    body { font-family: monospace; padding: 20px; background: #f8f9fa; }
+    h1 { margin-bottom: 16px; font-size: 18px; }
+    p { margin: 4px 0; }
+    .pass { color: #38a169; }
+    .fail { color: #e53e3e; font-weight: bold; }
+    #summary { margin-top: 20px; font-size: 1.1em; font-weight: bold; border-top: 1px solid #ccc; padding-top: 12px; }
+    iframe { position: absolute; left: -9999px; width: 1024px; height: 768px; border: 0; }
+  </style>
+</head>
+<body>
+  <h1>Task 2: Add Task Form &amp; CSS Component Styles</h1>
+  <div id="results"></div>
+  <div id="summary">Loading...</div>
+  <iframe id="app-frame" src="../index.html"></iframe>
+
+  <script>
+    const results = document.getElementById('results');
+    let passed = 0, failed = 0;
+
+    function assert(name, condition) {
+      const el = document.createElement('p');
+      el.className = condition ? 'pass' : 'fail';
+      el.textContent = (condition ? '\u2713 PASS' : '\u2717 FAIL') + ': ' + name;
+      results.appendChild(el);
+      if (condition) passed++; else failed++;
+    }
+
+    document.getElementById('app-frame').addEventListener('load', function () {
+      const doc = this.contentDocument;
+      const win = this.contentWindow;
+
+      // --- Form existence ---
+      const form = doc.getElementById('add-task-form');
+      assert('Form #add-task-form exists', !!form);
+
+      // --- Title input ---
+      const titleInput = doc.getElementById('task-title');
+      assert('Title input #task-title exists', !!titleInput);
+      assert('Title input type is text', titleInput && titleInput.type === 'text');
+      assert('Title input has maxlength=200', titleInput && titleInput.maxLength === 200);
+      assert('Title input has autocomplete="off"', titleInput && titleInput.autocomplete === 'off');
+
+      // --- Due date input ---
+      const dueInput = doc.getElementById('task-due');
+      assert('Due date input #task-due exists', !!dueInput);
+      assert('Due date input type is date', dueInput && dueInput.type === 'date');
+
+      // --- Priority select ---
+      const prioritySelect = doc.getElementById('task-priority');
+      assert('Priority select #task-priority exists', !!prioritySelect);
+      assert('Priority select defaults to "medium"', prioritySelect && prioritySelect.value === 'medium');
+      const options = prioritySelect ? Array.from(prioritySelect.options).map(o => o.value) : [];
+      assert('Priority has High option', options.includes('high'));
+      assert('Priority has Medium option', options.includes('medium'));
+      assert('Priority has Low option', options.includes('low'));
+
+      // --- Add button ---
+      const addBtn = doc.querySelector('#add-task-form button[type="submit"]');
+      assert('Add button (type=submit) exists inside form', !!addBtn);
+      assert('Add button has class btn-add', addBtn && addBtn.classList.contains('btn-add'));
+
+      // --- CSS: .add-task-form has surface background ---
+      const formStyle = form ? win.getComputedStyle(form) : null;
+      assert('.add-task-form has background-color (surface)', !!(formStyle && formStyle.backgroundColor !== 'rgba(0, 0, 0, 0)'));
+
+      // --- CSS: sort-btn.active has accent color ---
+      const activeBtn = doc.querySelector('.sort-btn.active');
+      assert('Active sort button (.sort-btn.active) exists', !!activeBtn);
+      if (activeBtn) {
+        const s = win.getComputedStyle(activeBtn);
+        assert('Active sort button has white text color', s.color === 'rgb(255, 255, 255)');
+      }
+
+      // --- CSS: shake animation defined ---
+      // Inject a test element with .shake and check animation name
+      const shakeEl = doc.createElement('input');
+      shakeEl.className = 'shake';
+      doc.body.appendChild(shakeEl);
+      const shakeStyle = win.getComputedStyle(shakeEl);
+      assert('@keyframes shake animation is defined on .shake class', shakeStyle.animationName === 'shake');
+      doc.body.removeChild(shakeEl);
+
+      // --- CSS: task-card 3px left border ---
+      const card = doc.createElement('li');
+      card.className = 'task-card';
+      card.setAttribute('data-priority', 'high');
+      doc.body.appendChild(card);
+      const cardStyle = win.getComputedStyle(card);
+      assert('Task card has border-left-width of 3px', cardStyle.borderLeftWidth === '3px');
+      doc.body.removeChild(card);
+
+      // --- CSS: task title font-size 15px ---
+      const titleSpan = doc.createElement('span');
+      titleSpan.className = 'task-title';
+      doc.body.appendChild(titleSpan);
+      const titleStyle = win.getComputedStyle(titleSpan);
+      assert('.task-title font-size is 15px', titleStyle.fontSize === '15px');
+      doc.body.removeChild(titleSpan);
+
+      // --- CSS: app-title font-size 18px, weight 700 ---
+      const appTitle = doc.querySelector('.app-title');
+      assert('.app-title element exists', !!appTitle);
+      if (appTitle) {
+        const s = win.getComputedStyle(appTitle);
+        assert('.app-title font-size is 18px', s.fontSize === '18px');
+        assert('.app-title font-weight is 700', s.fontWeight === '700');
+      }
+
+      // --- Form submits via button click (DOM check) ---
+      let formSubmitted = false;
+      form.addEventListener('submit', function(e) { e.preventDefault(); formSubmitted = true; });
+      addBtn.click();
+      assert('Form submit fires on Add button click', formSubmitted);
+
+      document.getElementById('summary').textContent =
+        'Results: ' + passed + ' / ' + (passed + failed) + ' passed' +
+        (failed > 0 ? ' \u2014 ' + failed + ' FAILED' : ' \u2014 ALL PASS');
+    });
+  </script>
+</body>
+</html>

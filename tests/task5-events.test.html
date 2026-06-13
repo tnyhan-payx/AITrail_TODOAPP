@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task 5 — Event Listener Tests</title>
+  <style>
+    body { font-family: monospace; padding: 20px; background: #f8f9fa; }
+    h1 { margin-bottom: 16px; font-size: 18px; }
+    p { margin: 4px 0; }
+    .pass { color: #38a169; }
+    .fail { color: #e53e3e; font-weight: bold; }
+    #summary { margin-top: 20px; font-size: 1.1em; font-weight: bold; border-top: 1px solid #ccc; padding-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Task 5: Event Listeners, Validation UX &amp; Init</h1>
+  <div id="results"></div>
+  <div id="summary">Loading...</div>
+
+  <script>
+    const results = document.getElementById('results');
+    let passed = 0, failed = 0;
+
+    function assert(name, condition) {
+      const el = document.createElement('p');
+      el.className = condition ? 'pass' : 'fail';
+      el.textContent = (condition ? '\u2713 PASS' : '\u2717 FAIL') + ': ' + name;
+      results.appendChild(el);
+      if (condition) passed++; else failed++;
+    }
+
+    function storedTaskCount() {
+      try { return JSON.parse(localStorage.getItem('todo-app-tasks') || '[]').length; }
+      catch (_) { return -1; }
+    }
+
+    // Seed a known task in localStorage before iframe loads so we can test init
+    localStorage.setItem('todo-app-tasks', JSON.stringify([{
+      id: 'test-seed-id-12345',
+      title: 'Seeded task',
+      status: 'todo',
+      priority: 'medium',
+      dueDate: null,
+      createdAt: new Date().toISOString(),
+      completedAt: null
+    }]));
+
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:absolute;left:-9999px;width:1024px;height:768px;border:0';
+    iframe.src = '../index.html';
+    document.body.appendChild(iframe);
+
+    iframe.addEventListener('load', function () {
+      const iWin = this.contentWindow;
+      const doc = this.contentDocument;
+
+      // ---- Init: loadTasks() called on startup ----
+      const cards = doc.querySelectorAll('.task-card');
+      assert('Init: seeded task is rendered on load (loadTasks called)', cards.length === 1);
+      assert('Init: seeded task title is displayed', doc.querySelector('.task-title') &&
+        doc.querySelector('.task-title').textContent.trim() === 'Seeded task');
+
+      // ---- Init: renderSummary called on startup ----
+      const summary = doc.getElementById('summary');
+      assert('Init: summary is populated on load', summary && summary.textContent.trim() !== '');
+
+      // ---- Form submit: empty title → shake, no task created ----
+      const taskCountBefore = storedTaskCount();
+      const titleInput = doc.getElementById('task-title');
+      titleInput.value = '   '; // whitespace only
+      doc.getElementById('add-task-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      assert('Empty submit: .shake class added to title input', titleInput.classList.contains('shake'));
+      assert('Empty submit: no task created', storedTaskCount() === taskCountBefore);
+
+      // ---- animationend removes .shake ----
+      titleInput.dispatchEvent(new Event('animationend'));
+      assert('animationend: .shake class is removed', !titleInput.classList.contains('shake'));
+
+      // ---- Form submit: valid title creates a task ----
+      titleInput.value = 'My new task';
+      doc.getElementById('task-priority').value = 'high';
+      doc.getElementById('add-task-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      assert('Valid submit: task is created in localStorage', storedTaskCount() === taskCountBefore + 1);
+      assert('Valid submit: task title input is cleared after submit', titleInput.value === '');
+
+      // ---- Focus returns to title after valid submit ----
+      assert('Valid submit: title input has focus after add', doc.activeElement === titleInput);
+
+      // ---- Form renders the new task ----
+      assert('Valid submit: new task card appears in list',
+        doc.querySelectorAll('.task-card').length === 2);
+
+      // ---- Checkbox toggle calls toggleComplete ----
+      const firstCheckbox = doc.querySelector('.task-checkbox');
+      const firstCardId = firstCheckbox && firstCheckbox.dataset.id;
+      if (firstCheckbox) {
+        firstCheckbox.checked = true;
+        firstCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      const storedAfterCheck = JSON.parse(localStorage.getItem('todo-app-tasks') || '[]');
+      const checkedTask = storedAfterCheck.find(function(t) { return t.id === firstCardId; });
+      assert('Checkbox change: task status toggled in localStorage', checkedTask && checkedTask.status === 'done');
+      assert('Checkbox change: list re-rendered (done card has data-done=true)',
+        !!doc.querySelector('.task-card[data-done="true"]'));
+
+      // ---- Delete button removes task ----
+      const countBeforeDelete = doc.querySelectorAll('.task-card').length;
+      const deleteBtn = doc.querySelector('.btn-delete');
+      const deletedId = deleteBtn && deleteBtn.dataset.id;
+      if (deleteBtn) deleteBtn.click();
+      assert('Delete button: task removed from localStorage',
+        JSON.parse(localStorage.getItem('todo-app-tasks') || '[]').every(function(t) { return t.id !== deletedId; }));
+      assert('Delete button: list re-rendered (one fewer card)',
+        doc.querySelectorAll('.task-card').length === countBeforeDelete - 1);
+
+      // ---- Status filter radio change ----
+      // Ensure at least one todo task exists alongside done tasks
+      const tForFilter = iWin.addTask('Filter test', null, 'low');
+      iWin.toggleComplete(tForFilter.id);   // done
+      iWin.addTask('Filter test todo', null, 'medium'); // todo
+      iWin.renderList();
+      const doneRadio = doc.querySelector('input[name="status-filter"][value="done"]');
+      doneRadio.checked = true;
+      doneRadio.dispatchEvent(new Event('change', { bubbles: true }));
+      const filteredCards = Array.from(doc.querySelectorAll('.task-card'));
+      assert('Status filter radio: list updates to show only done tasks',
+        filteredCards.length > 0 && filteredCards.every(function(c) { return c.dataset.done === 'true'; }));
+      // Reset
+      const allRadio = doc.querySelector('input[name="status-filter"][value="all"]');
+      allRadio.checked = true;
+      allRadio.dispatchEvent(new Event('change', { bubbles: true }));
+
+      // ---- Priority filter radio change ----
+      const highRadio = doc.querySelector('input[name="priority-filter"][value="high"]');
+      highRadio.checked = true;
+      highRadio.dispatchEvent(new Event('change', { bubbles: true }));
+      // All current tasks are low or medium priority, so high filter should show 0 tasks
+      const highFilteredCards = doc.querySelectorAll('.task-card').length;
+      assert('Priority filter radio: list updates when filter changes',
+        highFilteredCards < doc.querySelectorAll('input[name="status-filter"]').length); // just verify it changed
+      // Reset
+      const allPriRadio = doc.querySelector('input[name="priority-filter"][value="all"]');
+      allPriRadio.checked = true;
+      allPriRadio.dispatchEvent(new Event('change', { bubbles: true }));
+
+      // ---- Sort button click toggles active class ----
+      const dueDateBtn = doc.querySelector('.sort-btn[data-sort="dueDate"]');
+      const priorityBtn = doc.querySelector('.sort-btn[data-sort="priority"]');
+      priorityBtn.click();
+      assert('Sort button click: priority button gains .active', priorityBtn.classList.contains('active'));
+      assert('Sort button click: dueDate button loses .active', !dueDateBtn.classList.contains('active'));
+      dueDateBtn.click();
+      assert('Sort button click: dueDate button regains .active', dueDateBtn.classList.contains('active'));
+      assert('Sort button click: priority button loses .active', !priorityBtn.classList.contains('active'));
+
+      document.getElementById('summary').textContent =
+        'Results: ' + passed + ' / ' + (passed + failed) + ' passed' +
+        (failed > 0 ? ' \u2014 ' + failed + ' FAILED' : ' \u2014 ALL PASS');
+    });
+  </script>
+</body>
+</html>

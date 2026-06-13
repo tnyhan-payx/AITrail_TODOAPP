@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task 3 — CRUD Tests</title>
+  <style>
+    body { font-family: monospace; padding: 20px; background: #f8f9fa; }
+    h1 { margin-bottom: 16px; font-size: 18px; }
+    p { margin: 4px 0; }
+    .pass { color: #38a169; }
+    .fail { color: #e53e3e; font-weight: bold; }
+    #summary { margin-top: 20px; font-size: 1.1em; font-weight: bold; border-top: 1px solid #ccc; padding-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Task 3: Task Data Model, localStorage Helpers &amp; CRUD</h1>
+  <div id="results"></div>
+  <div id="summary">Loading...</div>
+
+  <script>
+    const results = document.getElementById('results');
+    let passed = 0, failed = 0;
+
+    function assert(name, condition) {
+      const el = document.createElement('p');
+      el.className = condition ? 'pass' : 'fail';
+      el.textContent = (condition ? '\u2713 PASS' : '\u2717 FAIL') + ': ' + name;
+      results.appendChild(el);
+      if (condition) passed++; else failed++;
+    }
+
+    function getStoredTasks() {
+      try { return JSON.parse(localStorage.getItem('todo-app-tasks') || '[]'); }
+      catch (_) { return []; }
+    }
+
+    // Clear storage BEFORE creating the iframe so init() starts empty
+    localStorage.removeItem('todo-app-tasks');
+
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:absolute;left:-9999px;width:1024px;height:768px;border:0';
+    iframe.src = '../index.html';
+    document.body.appendChild(iframe);
+
+    iframe.addEventListener('load', function () {
+      const iWin = this.contentWindow;
+
+      // ---- Test: addTask creates a task object with correct fields ----
+      const t1 = iWin.addTask('Review budget', '2026-09-10', 'high');
+      const stored = getStoredTasks();
+      assert('addTask returns a task object', !!t1 && typeof t1 === 'object');
+      assert('addTask: id is a non-empty string', typeof t1.id === 'string' && t1.id.length > 0);
+      assert('addTask: title is set correctly', t1.title === 'Review budget');
+      assert('addTask: status defaults to "todo"', t1.status === 'todo');
+      assert('addTask: priority is set correctly', t1.priority === 'high');
+      assert('addTask: dueDate is set correctly', t1.dueDate === '2026-09-10');
+      assert('addTask: createdAt is an ISO string', typeof t1.createdAt === 'string' && t1.createdAt.includes('T'));
+      assert('addTask: completedAt is null', t1.completedAt === null);
+      assert('addTask saves to localStorage (1 task)', stored.length === 1);
+
+      // ---- Test: addTask PREPENDS (newest first) ----
+      const t2 = iWin.addTask('Write tests', null, 'low');
+      const stored2 = getStoredTasks();
+      assert('addTask prepends: array has 2 tasks', stored2.length === 2);
+      assert('addTask prepends: second task is at index 0', stored2[0].title === 'Write tests');
+      assert('addTask prepends: first task is at index 1', stored2[1].title === 'Review budget');
+
+      // ---- Test: addTask trims and truncates title ----
+      const longTitle = 'x'.repeat(250);
+      const t3 = iWin.addTask('  padded  ', null, 'medium');
+      assert('addTask trims title whitespace', t3.title === 'padded');
+      const tLong = iWin.addTask(longTitle, null, 'medium');
+      assert('addTask truncates title to 200 chars', tLong.title.length === 200);
+
+      // ---- Test: addTask uses null for empty dueDate ----
+      const tNoDue = iWin.addTask('No due date', '', 'medium');
+      assert('addTask: empty dueDate stored as null', tNoDue.dueDate === null);
+
+      // ---- Clean up extra tasks (delete them for subsequent tests) ----
+      iWin.deleteTask(t3.id);
+      iWin.deleteTask(tLong.id);
+      iWin.deleteTask(tNoDue.id);
+
+      // ---- Test: toggleComplete sets status=done and completedAt ----
+      const t1id = t1.id;
+      iWin.toggleComplete(t1id);
+      const storedAfterToggle = getStoredTasks();
+      const toggledTask = storedAfterToggle.find(function(t) { return t.id === t1id; });
+      assert('toggleComplete: status becomes "done"', toggledTask && toggledTask.status === 'done');
+      assert('toggleComplete: completedAt is an ISO string', toggledTask && typeof toggledTask.completedAt === 'string' && toggledTask.completedAt.includes('T'));
+
+      // ---- Test: toggleComplete toggles back to todo ----
+      iWin.toggleComplete(t1id);
+      const storedAfterToggle2 = getStoredTasks();
+      const toggledBack = storedAfterToggle2.find(function(t) { return t.id === t1id; });
+      assert('toggleComplete: status toggles back to "todo"', toggledBack && toggledBack.status === 'todo');
+      assert('toggleComplete: completedAt cleared (null)', toggledBack && toggledBack.completedAt === null);
+
+      // ---- Test: deleteTask removes task by id ----
+      const t2id = t2.id;
+      iWin.deleteTask(t2id);
+      const storedAfterDelete = getStoredTasks();
+      assert('deleteTask: removes task from localStorage', storedAfterDelete.every(function(t) { return t.id !== t2id; }));
+      assert('deleteTask: only 1 task remains', storedAfterDelete.length === 1);
+
+      // ---- Test: save/load round-trip ----
+      const loaded = iWin.loadTasks();
+      assert('loadTasks round-trip: returns array', Array.isArray(loaded));
+      assert('loadTasks round-trip: length matches stored', loaded.length === storedAfterDelete.length);
+      assert('loadTasks round-trip: task id matches', loaded[0] && loaded[0].id === storedAfterDelete[0].id);
+
+      // ---- Test: loadTasks falls back to [] on corrupted JSON ----
+      localStorage.setItem('todo-app-tasks', '{not valid json!!}');
+      const fallback = iWin.loadTasks();
+      assert('loadTasks: corrupted JSON falls back to []', Array.isArray(fallback) && fallback.length === 0);
+
+      // ---- Test: loadTasks returns [] when key is missing ----
+      localStorage.removeItem('todo-app-tasks');
+      const missing = iWin.loadTasks();
+      assert('loadTasks: missing key falls back to []', Array.isArray(missing) && missing.length === 0);
+
+      document.getElementById('summary').textContent =
+        'Results: ' + passed + ' / ' + (passed + failed) + ' passed' +
+        (failed > 0 ? ' \u2014 ' + failed + ' FAILED' : ' \u2014 ALL PASS');
+    });
+  </script>
+</body>
+</html>
