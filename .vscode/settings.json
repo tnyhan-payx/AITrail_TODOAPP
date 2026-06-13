@@ -6,6 +6,10 @@
         },
         "git -C \"C:\\Users\\tnyhan\\VSCodeProjects\\AITrail_ToDoApp\"": true,
         "git init": true,
-        "git add": true
+        "git add": true,
+        "New-Item": true,
+        "git commit": true,
+        "mkdir": true,
+        "npx --yes serve": true
     }
 }

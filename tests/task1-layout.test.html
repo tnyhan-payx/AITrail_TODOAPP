@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task 1 — Layout Tests</title>
+  <style>
+    body { font-family: monospace; padding: 20px; background: #f8f9fa; }
+    h1 { margin-bottom: 16px; font-size: 18px; }
+    p { margin: 4px 0; }
+    .pass { color: #38a169; }
+    .fail { color: #e53e3e; font-weight: bold; }
+    #summary { margin-top: 20px; font-size: 1.1em; font-weight: bold; border-top: 1px solid #ccc; padding-top: 12px; }
+    iframe { position: absolute; left: -9999px; width: 1024px; height: 768px; border: 0; }
+  </style>
+</head>
+<body>
+  <h1>Task 1: HTML Skeleton, CSS Design Tokens &amp; Layout</h1>
+  <div id="results"></div>
+  <div id="summary">Loading app...</div>
+  <iframe id="app-frame" src="../index.html"></iframe>
+
+  <script>
+    const results = document.getElementById('results');
+    let passed = 0, failed = 0;
+
+    function assert(name, condition) {
+      const el = document.createElement('p');
+      el.className = condition ? 'pass' : 'fail';
+      el.textContent = (condition ? '\u2713 PASS' : '\u2717 FAIL') + ': ' + name;
+      results.appendChild(el);
+      if (condition) passed++; else failed++;
+    }
+
+    document.getElementById('app-frame').addEventListener('load', function () {
+      const doc = this.contentDocument;
+      const win = this.contentWindow;
+
+      // --- 1. CSS Custom Properties ---
+      const root = win.getComputedStyle(doc.documentElement);
+      const cssVars = [
+        '--bg', '--surface', '--border',
+        '--text-primary', '--text-muted', '--accent',
+        '--priority-high', '--priority-medium', '--priority-low', '--done-opacity'
+      ];
+      cssVars.forEach(v => {
+        assert('CSS var ' + v + ' is defined on :root', root.getPropertyValue(v).trim() !== '');
+      });
+      assert('--bg is #f8f9fa', root.getPropertyValue('--bg').trim() === '#f8f9fa');
+      assert('--accent is #4f46e5', root.getPropertyValue('--accent').trim() === '#4f46e5');
+      assert('--priority-high is #e53e3e', root.getPropertyValue('--priority-high').trim() === '#e53e3e');
+      assert('--priority-medium is #d69e2e', root.getPropertyValue('--priority-medium').trim() === '#d69e2e');
+      assert('--priority-low is #38a169', root.getPropertyValue('--priority-low').trim() === '#38a169');
+
+      // --- 2. Page Structure ---
+      assert('<title> contains "To-Do"', doc.title.toLowerCase().includes('to-do') || doc.title.toLowerCase().includes('todo'));
+      assert('<meta charset> is UTF-8', !!(doc.querySelector('meta[charset]')));
+      assert('<meta viewport> exists', !!(doc.querySelector('meta[name="viewport"]')));
+
+      // --- 3. Two-column layout ---
+      const layout = doc.querySelector('.app-layout');
+      assert('.app-layout element exists', !!layout);
+      if (layout) {
+        const s = win.getComputedStyle(layout);
+        assert('.app-layout uses flex display', s.display === 'flex');
+        assert('.app-layout flex-direction is row (desktop)', s.flexDirection === 'row');
+      }
+
+      // --- 4. Sidebar ---
+      const sidebar = doc.getElementById('sidebar');
+      assert('Sidebar #sidebar exists', !!sidebar);
+      if (sidebar) {
+        assert('Sidebar computed width is 260px', win.getComputedStyle(sidebar).width === '260px');
+      }
+
+      // --- 5. Main area ---
+      assert('Main area #main exists', !!doc.getElementById('main'));
+
+      // --- 6. Task list container ---
+      assert('Task list #task-list exists', !!doc.getElementById('task-list'));
+
+      // --- 7. Sort bar ---
+      assert('Sort bar #sort-bar exists', !!doc.getElementById('sort-bar'));
+      assert('Two sort buttons (.sort-btn) exist', doc.querySelectorAll('.sort-btn').length === 2);
+      const dueDateBtn = Array.from(doc.querySelectorAll('.sort-btn')).find(b => b.dataset.sort === 'dueDate');
+      const priorityBtn = Array.from(doc.querySelectorAll('.sort-btn')).find(b => b.dataset.sort === 'priority');
+      assert('Sort button data-sort="dueDate" exists', !!dueDateBtn);
+      assert('Sort button data-sort="priority" exists', !!priorityBtn);
+      assert('"Due Date" sort button is active by default', !!(dueDateBtn && dueDateBtn.classList.contains('active')));
+
+      // --- 8. Sidebar filter radios ---
+      const statusRadios = doc.querySelectorAll('input[name="status-filter"]');
+      assert('Status filter: 3 radios (All/Active/Done)', statusRadios.length === 3);
+      const statusValues = Array.from(statusRadios).map(r => r.value).sort().join(',');
+      assert('Status filter values are all/todo/done', statusValues === 'all,done,todo');
+      const defaultStatus = Array.from(statusRadios).find(r => r.checked);
+      assert('Status filter defaults to "all"', !!(defaultStatus && defaultStatus.value === 'all'));
+
+      const priorityRadios = doc.querySelectorAll('input[name="priority-filter"]');
+      assert('Priority filter: 4 radios (All/High/Medium/Low)', priorityRadios.length === 4);
+      const priorityValues = Array.from(priorityRadios).map(r => r.value).sort().join(',');
+      assert('Priority filter values are all/high/medium/low', priorityValues === 'all,high,low,medium');
+      const defaultPriority = Array.from(priorityRadios).find(r => r.checked);
+      assert('Priority filter defaults to "all"', !!(defaultPriority && defaultPriority.value === 'all'));
+
+      // --- Summary ---
+      const total = passed + failed;
+      document.getElementById('summary').textContent =
+        'Results: ' + passed + ' / ' + total + ' passed' + (failed > 0 ? ' \u2014 ' + failed + ' FAILED' : ' \u2014 ALL PASS');
+    });
+  </script>
+</body>
+</html>

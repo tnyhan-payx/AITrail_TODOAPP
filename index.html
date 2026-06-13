@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+  <!-- ===== 1. META TAGS & TITLE ===== -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>To-Do App</title>
+
+  <style>
+
+    /* ===== 2. CSS CUSTOM PROPERTIES ===== */
+    :root {
+      --bg:              #f8f9fa;
+      --surface:         #ffffff;
+      --border:          #e2e8f0;
+      --text-primary:    #1a202c;
+      --text-muted:      #718096;
+      --accent:          #4f46e5;
+      --priority-high:   #e53e3e;
+      --priority-medium: #d69e2e;
+      --priority-low:    #38a169;
+      --done-opacity:    0.45;
+    }
+
+    /* ===== 3. CSS RESET & BASE STYLES ===== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      background: var(--bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    /* ===== 4. CSS LAYOUT ===== */
+    .app-layout {
+      display: flex;
+      flex-direction: row;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 260px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 24px 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .main {
+      flex: 1;
+      padding: 24px;
+      min-width: 0;
+    }
+
+    @media (max-width: 768px) {
+      .app-layout {
+        flex-direction: column;
+      }
+
+      .sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    /* ===== 5. CSS COMPONENT STYLES ===== */
+    /* (implemented in Task 2) */
+
+    /* ===== 6. CSS ANIMATIONS ===== */
+    /* (implemented in Task 2) */
+
+  </style>
+</head>
+<body>
+
+  <!-- ===== 7. HTML MARKUP ===== -->
+  <div class="app-layout">
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <h1 class="app-title">To-Do App</h1>
+
+      <!-- Summary -->
+      <div class="summary" id="summary"></div>
+
+      <!-- Filter by status -->
+      <section class="filter-group" aria-label="Filter by status">
+        <h2 class="filter-heading">Status</h2>
+        <label class="filter-label">
+          <input type="radio" name="status-filter" value="all" checked /> All
+        </label>
+        <label class="filter-label">
+          <input type="radio" name="status-filter" value="todo" /> Active
+        </label>
+        <label class="filter-label">
+          <input type="radio" name="status-filter" value="done" /> Done
+        </label>
+      </section>
+
+      <!-- Filter by priority -->
+      <section class="filter-group" aria-label="Filter by priority">
+        <h2 class="filter-heading">Priority</h2>
+        <label class="filter-label">
+          <input type="radio" name="priority-filter" value="all" checked /> All
+        </label>
+        <label class="filter-label">
+          <input type="radio" name="priority-filter" value="high" /> High
+        </label>
+        <label class="filter-label">
+          <input type="radio" name="priority-filter" value="medium" /> Medium
+        </label>
+        <label class="filter-label">
+          <input type="radio" name="priority-filter" value="low" /> Low
+        </label>
+      </section>
+    </aside>
+
+    <!-- Main area -->
+    <main class="main" id="main">
+
+      <!-- Add task form (expanded in Task 2) -->
+      <form id="add-task-form">
+        <!-- (implemented in Task 2) -->
+      </form>
+
+      <!-- Sort button row -->
+      <div class="sort-bar" id="sort-bar">
+        <span class="sort-label">Sort by:</span>
+        <button type="button" class="sort-btn active" data-sort="dueDate">Due Date</button>
+        <button type="button" class="sort-btn" data-sort="priority">Priority</button>
+      </div>
+
+      <!-- Task list container -->
+      <ul class="task-list" id="task-list" aria-label="Task list" role="list"></ul>
+
+    </main>
+  </div>
+
+  <script>
+
+    /* ===== 8. JS: CONSTANTS & STATE ===== */
+    /* (implemented in Task 3) */
+
+    /* ===== 9. JS: LOCALSTORAGE HELPERS ===== */
+    /* (implemented in Task 3) */
+
+    /* ===== 10. JS: TASK CRUD ===== */
+    /* (implemented in Task 3) */
+
+    /* ===== 11. JS: FILTER & SORT ===== */
+    /* (implemented in Task 4) */
+
+    /* ===== 12. JS: RENDER FUNCTIONS ===== */
+    /* (implemented in Task 4) */
+
+    /* ===== 13. JS: EVENT LISTENERS ===== */
+    /* (implemented in Task 5) */
+
+    /* ===== 14. JS: INIT ===== */
+    /* (implemented in Task 5) */
+
+  </script>
+
+</body>
+</html>
